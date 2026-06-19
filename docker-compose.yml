@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  zabbix-bot:
+    build: .
+    container_name: express_zabbix_bot
+    restart: always
+    ports:
+      - "${PORT_OUT:-8110}:3000"
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+
