@@ -1,9 +1,11 @@
 import re
+from dataclasses import dataclass
 from uuid import UUID
 
 SeverityName = str
 
 ALARM_LABEL = "ОЛЯРМ"
+BROADCAST_TARGETS = {"*", "all", "broadcast", "everyone", "все"}
 
 SEVERITY_BY_NUMBER: dict[str, SeverityName] = {
     "0": "Not classified",
@@ -13,6 +15,12 @@ SEVERITY_BY_NUMBER: dict[str, SeverityName] = {
     "4": "High",
     "5": "Disaster",
 }
+
+
+@dataclass(frozen=True)
+class ChatTargets:
+    chat_ids: tuple[UUID, ...] = ()
+    broadcast_all: bool = False
 
 
 def _normalize_key(key: object) -> str:
@@ -168,10 +176,21 @@ def format_zabbix_message(payload: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
-def resolve_chat_id(
+def _is_broadcast_target(value: str) -> bool:
+    return value.strip().lower() in BROADCAST_TARGETS
+
+
+def _split_chat_ids(raw_chat_ids: str) -> list[str]:
+    return [
+        item.strip()
+        for item in raw_chat_ids.replace(";", ",").split(",")
+        if item.strip()
+    ]
+
+
+def resolve_chat_targets(
     payload: dict[str, object],
-    default_chat_id: UUID | None,
-) -> UUID:
+) -> ChatTargets:
     raw_chat_id = _first(
         payload,
         "chat_id",
@@ -181,16 +200,36 @@ def resolve_chat_id(
         "alert.sendto",
     )
     if raw_chat_id:
-        raw_chat_id = raw_chat_id.replace(";", ",").split(",", maxsplit=1)[0].strip()
-    elif default_chat_id:
-        return default_chat_id
+        raw_chat_ids = _split_chat_ids(raw_chat_id)
+        if len(raw_chat_ids) == 1 and _is_broadcast_target(raw_chat_ids[0]):
+            return ChatTargets(broadcast_all=True)
+
+        if any(_is_broadcast_target(value) for value in raw_chat_ids):
+            raise ValueError("Broadcast target can't be mixed with concrete chat ids.")
     else:
         raise ValueError(
-            "Target chat is not configured. Set EXPRESS_DEFAULT_CHAT_ID or send "
-            "chat_id/to/send_to in the Zabbix payload."
+            "Target chat is not configured. Send chat_id/to/send_to in "
+            "the Zabbix payload."
         )
 
+    chat_ids: list[UUID] = []
     try:
-        return UUID(raw_chat_id)
+        for value in raw_chat_ids:
+            chat_id = UUID(value)
+            if chat_id not in chat_ids:
+                chat_ids.append(chat_id)
     except ValueError as exc:
-        raise ValueError(f"Target chat id must be a UUID, got: {raw_chat_id!r}.") from exc
+        raise ValueError(
+            f"Target chat id must be a UUID, got: {raw_chat_id!r}."
+        ) from exc
+
+    return ChatTargets(chat_ids=tuple(chat_ids))
+
+
+def resolve_chat_id(
+    payload: dict[str, object],
+) -> UUID:
+    targets = resolve_chat_targets(payload)
+    if targets.broadcast_all:
+        raise ValueError("Broadcast target cannot be resolved to a single chat id.")
+    return targets.chat_ids[0]

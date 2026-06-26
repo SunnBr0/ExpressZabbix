@@ -53,33 +53,9 @@ zabbix_media_type/express_webhook.js
 
 В этом варианте параметры `express_bot_id` и `express_signature` можно оставить пустыми.
 
-Проверить token можно так:
+Получить UUID чата проще всего через самого бота: добавьте бота в нужный чат и отправьте команду `/chat_id`.
 
-```bash
-cd /home/vvoronov/Projects/ExpressZabbix
-EXPRESS_TOKEN='значение параметра express_token из старого media type' \
-python3 scripts/list_express_chats.py
-```
-
-Получить список чатов через API:
-
-```bash
-cd /home/vvoronov/Projects/ExpressZabbix
-BOT_ID='ID бота из карточки Express' \
-BOT_SECRET_KEY='Секретный ключ бота из карточки Express' \
-python3 scripts/list_express_chats.py
-```
-
-Если чатов много, можно отфильтровать по названию:
-
-```bash
-BOT_ID='ID бота из карточки Express' \
-BOT_SECRET_KEY='Секретный ключ бота из карточки Express' \
-EXPRESS_CHAT_FILTER='zabbix' \
-python3 scripts/list_express_chats.py
-```
-
-`EXPRESS_TOKEN` нужен только если у вас есть отдельный готовый Bearer-токен. Секретный ключ бота напрямую в `EXPRESS_TOKEN` подставлять не нужно: для BotX API из `BOT_ID` и `BOT_SECRET_KEY` формируется JWT.
+`EXPRESS_TOKEN` нужен только если у вас есть отдельный готовый Bearer-токен. Секретный ключ бота напрямую в `EXPRESS_TOKEN` подставлять не нужно.
 
 Альтернативный вариант: можно не использовать `express_token`, а заполнить `express_bot_id` и `express_signature`. Signature вычисляется один раз:
 

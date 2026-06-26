@@ -53,12 +53,29 @@ cp .env.example .env
 BOT_ID=uuid-бота-в-express
 BOTX_API_URL=https://botx-api.example.com
 BOT_SECRET_KEY=secret-бота
-EXPRESS_DEFAULT_CHAT_ID=
 ZABBIX_WEBHOOK_TOKEN=длинный-секрет-для-zabbix
 PORT_OUT=8110
 ```
 
-`EXPRESS_DEFAULT_CHAT_ID` можно оставить пустым. Тогда UUID чата нужно будет указать в Zabbix в поле `Send to / Отправлять на`.
+UUID чата или `broadcast` указывается в Zabbix в поле `Send to / Отправлять на`.
+
+### Как отправлять всем, у кого есть бот
+
+В сервисном варианте Zabbix не обязан знать UUID каждого чата. Поставьте у пользователя Zabbix в поле `Send to / Отправлять на`:
+
+```text
+broadcast
+```
+
+Тогда `/zabbix` возьмет чаты из локального реестра `data/express_chats.json` и отправит алерт каждому из них.
+
+Чтобы чат попал в broadcast, в нем нужно один раз написать боту `/start` или `/chat_id`.
+
+Посмотреть зарегистрированные чаты:
+
+```bash
+python3 scripts/list_express_chats.py
+```
 
 3. Запустите:
 
@@ -83,7 +100,7 @@ curl http://localhost:8110/health
 
 3. Скопируйте UUID из ответа `Chat ID: ...`.
 
-Этот UUID можно положить либо в `.env` как `EXPRESS_DEFAULT_CHAT_ID`, либо в поле `Отправлять на` у пользователя Zabbix.
+Этот UUID можно положить в поле `Отправлять на` у пользователя Zabbix. Для рассылки всем вместо UUID используйте `broadcast`.
 
 ### Подключение в Zabbix
 
@@ -139,7 +156,7 @@ catch (error) {
 
 1. У пользователя Zabbix откройте `Media`.
 2. Type: `Express.ms Zabbix Bot`.
-3. `Send to / Отправлять на`: UUID чата Express, если не задан `EXPRESS_DEFAULT_CHAT_ID`.
+3. `Send to / Отправлять на`: UUID чата Express или `broadcast` для отправки всем чатам бота.
 4. Severity отметьте как на вашем скриншоте.
 5. В Actions используйте этот media type для problem и recovery operations.
 
@@ -156,3 +173,6 @@ curl -s http://localhost:8110/zabbix/preview \
     "event_severity": "Disaster"
   }'
 ```
+
+
+curl http://10.10.36.35:8005/health
